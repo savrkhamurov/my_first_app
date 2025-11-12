@@ -183,15 +183,39 @@ RUN set -eux; \
 	cp -v /usr/share/postgresql/postgresql.conf.sample.dpkg /usr/share/postgresql/postgresql.conf.sample; \
 	ln -sv ../postgresql.conf.sample "/usr/share/postgresql/$PG_MAJOR/"; \
 	sed -ri "s!^#?(listen_addresses)\s*=\s*\S+.*!\1 = '*'!" /usr/share/postgresql/postgresql.conf.sample; \
-	grep -F "listen_addresses = '*'" /usr/share/postgresql/postgresql.conf.sample
+	grep -F "listen_addresses = '*'" /usr/share/postgresql/postgresql.conf.sample; \
+        sed -ri "s!^#?(shared_preload_libraries)\s*=\s*\S+.*!\1 = 'pg_stat_statements,pg_stat_kcache,pg_wait_sampling'!" /usr/share/postgresql/postgresql.conf.sample; \
+	grep -F "shared_preload_libraries = 'pg_stat_statements,pg_stat_kcache,pg_wait_sampling'" /usr/share/postgresql/postgresql.conf.sample
+       
 
 RUN install --verbose --directory --owner postgres --group postgres --mode 3777 /var/run/postgresql
 
+# Install my packages
+RUN apt update && apt install -y nano git make
+
+# Install my extensions:
+# pg_stat_kcache
+RUN apt install postgresql-18-pg-stat-kcache
+
+# pg_wait_sampling
+RUN apt install postgresql-18-pg-wait-sampling 
+
+# pg_profile
+RUN set -ex; \
+    cd /usr/share/postgresql/18/contrib; \
+    git clone https://github.com/zubkov-andrei/pg_profile.git ; \
+    cd pg_profile; \
+    make USE_PGXS=y install; \
+    cd .. ; \
+    rm -r pg_profile
+#
+RUN mkdir /var/lib/postgresql/scripts
 #
 # NOTE: in 18+, PGDATA has changed to match the pg_ctlcluster standard directory structure, and the VOLUME has moved from /var/lib/postgresql/data to /var/lib/postgresql
 #
 ENV PGDATA /var/lib/postgresql/18/docker
 VOLUME /var/lib/postgresql
+
 # ("/var/lib/postgresql" is already pre-created with suitably usable permissions above)
 
 COPY docker-entrypoint.sh docker-ensure-initdb.sh /usr/local/bin/

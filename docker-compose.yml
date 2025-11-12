@@ -4,6 +4,8 @@ services:
   # PostgreSQL database
   postgres:
     image: postresql_18_bookworm
+    build:
+      context: 18/bookworm
     container_name: postgres
     environment:
       POSTGRES_DB: postgres
@@ -12,11 +14,12 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - pg_data:/var/lib/postgresql/18/data
+      - ./scripts:/var/lib/postgresql/scripts
+      - pg_data:/var/lib/postgresql/18/docker
 
   # Postgres Exporter
   postgres_exporter:
-    image: wrouesnel/postgres_exporter:latest
+    image: prometheuscommunity/postgres-exporter
     container_name: postgres_exporter
     environment:
       DATA_SOURCE_NAME: "dbname=postgres host=postgres user=postgres password=postgres port=5432 sslmode=disable"
@@ -30,7 +33,7 @@ services:
     image: prom/prometheus:latest
     container_name: prometheus
     volumes:
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./config/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
       - prometheus_data:/prometheus
     ports:
       - "9090:9090"
@@ -51,7 +54,7 @@ services:
       - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources
       - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards
     environment:
-      GF_SECURITY_ADMIN_USER: admin  
+      GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: admin
     depends_on:
       - prometheus
